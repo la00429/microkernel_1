@@ -5,21 +5,36 @@ interface EstadoTema {
     timerTemaTemp: NodeJS.Timeout | undefined;
     temaTemporalActivo: boolean;
     fechaActivacion: Date | undefined;
+    historialTemas: Array<{tema: string, fechaUso: Date, duracion: number}>;
+}
+
+interface EstadoPersistido {
+    temaOriginal: string | undefined;
+    temaTemporalActivo: boolean;
+    fechaActivacion: string | undefined;
+    temaTemporalNombre: string | undefined;
+    duracionRestante: number;
 }
 
 let estadoTema: EstadoTema = {
     temaOriginal: undefined,
     timerTemaTemp: undefined,
     temaTemporalActivo: false,
-    fechaActivacion: undefined
+    fechaActivacion: undefined,
+    historialTemas: []
 };
 
 export function activate(context: vscode.ExtensionContext) {
     console.log('Extensión "cambiar-tema-temporal" está activa');
 
-    // Guardar el tema actual al activar la extensión
-    const config = vscode.workspace.getConfiguration();
-    estadoTema.temaOriginal = config.get('workbench.colorTheme') as string;
+    // Recuperar estado persistido si existe
+    recuperarEstadoPersistido(context);
+
+    // Guardar el tema actual al activar la extensión si no hay estado previo
+    if (!estadoTema.temaOriginal) {
+        const config = vscode.workspace.getConfiguration();
+        estadoTema.temaOriginal = config.get('workbench.colorTheme') as string;
+    }
 
     // Comando para activar tema oscuro temporal
     const activarTemaOscuro = vscode.commands.registerCommand('cambiarTemaTemporal.activarTemaOscuro', () => {
@@ -46,6 +61,11 @@ export function activate(context: vscode.ExtensionContext) {
         extenderTiempoTemporal();
     });
 
+    // Comando para mostrar historial
+    const mostrarHistorial = vscode.commands.registerCommand('cambiarTemaTemporal.mostrarHistorial', () => {
+        mostrarHistorialTemas();
+    });
+
     // Comandos para temas específicos
     const activarMonokai = vscode.commands.registerCommand('cambiarTemaTemporal.activarMonokai', () => {
         activarTemaEspecifico('Monokai');
@@ -65,10 +85,20 @@ export function activate(context: vscode.ExtensionContext) {
         volverTemaOriginal, 
         mostrarEstado, 
         extenderTiempo,
+        mostrarHistorial,
         activarMonokai,
         activarSolarizedDark,
         activarQuietLight
     );
+
+    // Guardar estado periódicamente
+    const intervaloPersistencia = setInterval(() => {
+        guardarEstadoPersistido(context);
+    }, 60000); // Cada minuto
+
+    context.subscriptions.push({
+        dispose: () => clearInterval(intervaloPersistencia)
+    });
 
     // Mostrar mensaje de bienvenida
     vscode.window.showInformationMessage('¡Extensión Cambiar Tema Temporal activada!');
@@ -106,7 +136,18 @@ function activarTemaEspecifico(nombreTema: string) {
     estadoTema.temaTemporalActivo = true;
     estadoTema.fechaActivacion = new Date();
     
+    // Añadir al historial
     const duracion = extConfig.get('duracionMinutos', 30);
+    estadoTema.historialTemas.push({
+        tema: nombreTema,
+        fechaUso: new Date(),
+        duracion: duracion
+    });
+
+    // Mantener solo los últimos 50 temas en el historial
+    if (estadoTema.historialTemas.length > 50) {
+        estadoTema.historialTemas = estadoTema.historialTemas.slice(-50);
+    }
     const notificacionesActivas = extConfig.get('notificacionesActivas', true);
     const recordatorioMinutos = extConfig.get('recordatorioMinutos', 10);
     
@@ -212,6 +253,72 @@ function mostrarEstadoTema() {
     vscode.window.showInformationMessage(mensaje, 'Extender Tiempo', 'Volver al Original');
 }
 
+function mostrarHistorialTemas() {
+    if (estadoTema.historialTemas.length === 0) {
+        vscode.window.showInformationMessage('📂 No hay historial de temas temporales');
+        return;
+    }
+
+    const historial = estadoTema.historialTemas
+        .slice(-10) // Mostrar últimos 10
+        .map(item => `• ${item.tema} - ${item.fechaUso.toLocaleString()} (${item.duracion} min)`)
+        .join('\n');
+
+    vscode.window.showInformationMessage(
+        `📂 Historial de Temas Temporales:\n${historial}`,
+        'Limpiar Historial'
+    ).then(selection => {
+        if (selection === 'Limpiar Historial') {
+            estadoTema.historialTemas = [];
+            vscode.window.showInformationMessage('🗑️ Historial limpiado');
+        }
+    });
+}
+
+function guardarEstadoPersistido(context: vscode.ExtensionContext) {
+    const estadoPersistido: EstadoPersistido = {
+        temaOriginal: estadoTema.temaOriginal,
+        temaTemporalActivo: estadoTema.temaTemporalActivo,
+        fechaActivacion: estadoTema.fechaActivacion?.toISOString(),
+        temaTemporalNombre: estadoTema.temaTemporalActivo 
+            ? vscode.workspace.getConfiguration().get('workbench.colorTheme') as string
+            : undefined,
+        duracionRestante: estadoTema.fechaActivacion && estadoTema.timerTemaTemp
+            ? Math.max(0, vscode.workspace.getConfiguration('cambiarTemaTemporal').get('duracionMinutos', 30) - 
+                Math.round((Date.now() - estadoTema.fechaActivacion.getTime()) / 60000))
+            : 0
+    };
+
+    context.globalState.update('cambiarTemaTemporal.estado', estadoPersistido);
+}
+
+function recuperarEstadoPersistido(context: vscode.ExtensionContext) {
+    const estadoPersistido = context.globalState.get<EstadoPersistido>('cambiarTemaTemporal.estado');
+    
+    if (estadoPersistido && estadoPersistido.temaTemporalActivo) {
+        estadoTema.temaOriginal = estadoPersistido.temaOriginal;
+        estadoTema.temaTemporalActivo = estadoPersistido.temaTemporalActivo;
+        estadoTema.fechaActivacion = estadoPersistido.fechaActivacion 
+            ? new Date(estadoPersistido.fechaActivacion)
+            : undefined;
+
+        // Si queda tiempo, reactivar el timer
+        if (estadoPersistido.duracionRestante > 0) {
+            vscode.window.showInformationMessage(
+                `🔄 Tema temporal recuperado: ${estadoPersistido.temaTemporalNombre}\n` +
+                `Tiempo restante: ${estadoPersistido.duracionRestante} minutos`
+            );
+
+            estadoTema.timerTemaTemp = setTimeout(() => {
+                volverAlTemaOriginal();
+            }, estadoPersistido.duracionRestante * 60 * 1000);
+        } else {
+            // El tiempo ya expiró, restaurar inmediatamente
+            volverAlTemaOriginal();
+        }
+    }
+}
+
 function extenderTiempoTemporal() {
     if (!estadoTema.temaTemporalActivo) {
         vscode.window.showWarningMessage('⚠️ No hay tema temporal activo para extender');
@@ -251,4 +358,7 @@ export function deactivate() {
         config.update('workbench.colorTheme', estadoTema.temaOriginal, vscode.ConfigurationTarget.Global);
         console.log('Tema original restaurado al desactivar extensión');
     }
+
+    // Nota: No podemos acceder al context aquí para guardar estado
+    // El estado se guarda periódicamente durante la activación
 } 

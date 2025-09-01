@@ -46,6 +46,10 @@
       {
         "command": "cambiarTemaTemporal.activarQuietLight",
         "title": "Activar Quiet Light Temporal"
+      },
+      {
+        "command": "cambiarTemaTemporal.mostrarHistorial",
+        "title": "Mostrar Historial de Temas Temporales"
       }
     ],
     "configuration": {
