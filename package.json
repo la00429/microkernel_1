@@ -34,6 +34,18 @@
       {
         "command": "cambiarTemaTemporal.extenderTiempo",
         "title": "Extender Tiempo del Tema Temporal"
+      },
+      {
+        "command": "cambiarTemaTemporal.activarMonokai",
+        "title": "Activar Monokai Temporal"
+      },
+      {
+        "command": "cambiarTemaTemporal.activarSolarizedDark",
+        "title": "Activar Solarized Dark Temporal"
+      },
+      {
+        "command": "cambiarTemaTemporal.activarQuietLight",
+        "title": "Activar Quiet Light Temporal"
       }
     ],
     "configuration": {
@@ -42,17 +54,55 @@
         "cambiarTemaTemporal.temaOscuro": {
           "type": "string",
           "default": "Default Dark+",
-          "description": "Tema oscuro a usar temporalmente"
+          "description": "Tema oscuro a usar temporalmente",
+          "enum": [
+            "Default Dark+",
+            "Dark (Visual Studio)",
+            "Monokai",
+            "Solarized Dark",
+            "Quiet Light",
+            "Red",
+            "Abyss",
+            "Dark+ (default dark)",
+            "Tomorrow Night Blue"
+          ]
         },
         "cambiarTemaTemporal.temaClaro": {
           "type": "string",
           "default": "Default Light+",
-          "description": "Tema claro a usar temporalmente"
+          "description": "Tema claro a usar temporalmente",
+          "enum": [
+            "Default Light+",
+            "Light (Visual Studio)",
+            "Quiet Light",
+            "Solarized Light",
+            "Light+ (default light)",
+            "GitHub Light"
+          ]
         },
         "cambiarTemaTemporal.duracionMinutos": {
           "type": "number",
           "default": 30,
+          "minimum": 1,
+          "maximum": 480,
           "description": "Duración en minutos antes de volver al tema original automáticamente"
+        },
+        "cambiarTemaTemporal.notificacionesActivas": {
+          "type": "boolean",
+          "default": true,
+          "description": "Mostrar notificaciones cuando se cambie el tema"
+        },
+        "cambiarTemaTemporal.restaurarAlCerrar": {
+          "type": "boolean",
+          "default": true,
+          "description": "Restaurar tema original al cerrar VSCode"
+        },
+        "cambiarTemaTemporal.recordatorioMinutos": {
+          "type": "number",
+          "default": 10,
+          "minimum": 0,
+          "maximum": 60,
+          "description": "Minutos antes del final para mostrar recordatorio (0 = desactivado)"
         }
       }
     }
