@@ -26,6 +26,14 @@
       {
         "command": "cambiarTemaTemporal.volverTemaOriginal",
         "title": "Volver al Tema Original"
+      },
+      {
+        "command": "cambiarTemaTemporal.mostrarEstado",
+        "title": "Mostrar Estado del Tema Temporal"
+      },
+      {
+        "command": "cambiarTemaTemporal.extenderTiempo",
+        "title": "Extender Tiempo del Tema Temporal"
       }
     ],
     "configuration": {
